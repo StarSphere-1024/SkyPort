@@ -60,3 +60,5 @@ app.*.map.json
 /android/app/release
 
 *.claude
+
+.agents/audit-reports
