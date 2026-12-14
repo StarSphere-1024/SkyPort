@@ -106,6 +106,7 @@
   "exportPath": "Export path",
   "exportPathHint": "Default folder for exported logs",
   "logsExportedTo": "Logs exported to: ",
+  "copyPath": "Copy path",
   "exportFailed": "Export failed: {message}",
   "@exportFailed": {
     "description": "Export failure with a localized reason.",

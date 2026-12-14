@@ -692,6 +692,12 @@ abstract class AppLocalizations {
   /// **'Logs exported to: '**
   String get logsExportedTo;
 
+  /// No description provided for @copyPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get copyPath;
+
   /// Export failure with a localized reason.
   ///
   /// In en, this message translates to:
