@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 const [tagName, outputPath = "release_notes.md", artifactsDir = "artifacts"] =
@@ -104,19 +104,24 @@ for (const file of listFiles(artifactsDir)) {
   }
 }
 
+function reviewedNotes() {
+  try {
+    return readFileSync(join(".github", "release-notes", `${tagName}.md`), "utf8")
+      .trimEnd();
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return "";
+  }
+}
+
 function generatedNotes() {
-  return execFileSync(
-    "gh",
-    [
-      "api",
-      `repos/${repo}/releases/generate-notes`,
-      "-f",
-      `tag_name=${tagName}`,
-      "--jq",
-      ".body",
-    ],
-    { encoding: "utf8" },
-  ).trimEnd();
+  return JSON.parse(
+    execFileSync(
+      "gh",
+      ["api", `repos/${repo}/releases/generate-notes`, "-f", `tag_name=${tagName}`],
+      { encoding: "utf8" },
+    ),
+  ).body;
 }
 
 function orderedIndex(values, value) {
@@ -155,11 +160,17 @@ function renderDownloadTable() {
 ${rows.join("\n")}`;
 }
 
-const body = `${generatedNotes()}
-
-# Download based on your OS:
+const notes = reviewedNotes();
+const body = `${notes ? `## Release Notes\n\n${notes}\n\n` : ""}## Downloads
 
 ${renderDownloadTable()}
+
+<details>
+<summary>Development Changelog</summary>
+
+${generatedNotes()}
+
+</details>
 `;
 
 writeFileSync(outputPath, body);
