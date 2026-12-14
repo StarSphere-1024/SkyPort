@@ -106,6 +106,7 @@
   "exportPath": "导出路径",
   "exportPathHint": "日志导出的默认文件夹",
   "logsExportedTo": "日志已导出到：",
+  "copyPath": "复制路径",
   "exportFailed": "导出失败：{message}",
   "@exportFailed": {
     "description": "包含本地化原因的导出失败提示。",

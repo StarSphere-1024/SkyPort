@@ -313,6 +313,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logsExportedTo => 'Logs exported to: ';
 
   @override
+  String get copyPath => 'Copy path';
+
+  @override
   String exportFailed(String message) {
     return 'Export failed: $message';
   }

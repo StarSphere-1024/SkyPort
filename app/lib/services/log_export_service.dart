@@ -23,8 +23,9 @@ class LogExportService {
     final date = DateFormat('yyyy-MM-dd_HH-mm-ss').format(DateTime.now());
     try {
       final suggestedName = '${date}_$safePortName.txt';
-      String? destination;
-      if (Theme.of(context).platform == TargetPlatform.android) {
+      final platform = Theme.of(context).platform;
+      final String? destination;
+      if (platform == TargetPlatform.android) {
         final temporary = await Directory.systemTemp.createTemp(
           'skyport-export-',
         );
@@ -52,12 +53,29 @@ class LogExportService {
         await export(selected.path);
         destination = selected.path;
       }
-      if (destination == null) return;
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${l10n.logsExportedTo}$destination')),
-        );
-      }
+      final path = destination;
+      if (path == null || !context.mounted) return;
+      final canCopyPath =
+          platform == TargetPlatform.windows ||
+          platform == TargetPlatform.linux;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${l10n.logsExportedTo}$path'),
+          persist: false,
+          action: canCopyPath
+              ? SnackBarAction(
+                  label: l10n.copyPath,
+                  onPressed: () async {
+                    try {
+                      await Clipboard.setData(ClipboardData(text: path));
+                    } on PlatformException catch (error) {
+                      if (context.mounted) showErrorNotice(context, error);
+                    }
+                  },
+                )
+              : null,
+        ),
+      );
     } catch (error) {
       if (context.mounted) {
         showErrorNotice(

@@ -309,6 +309,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logsExportedTo => '日志已导出到：';
 
   @override
+  String get copyPath => '复制路径';
+
+  @override
   String exportFailed(String message) {
     return '导出失败：$message';
   }
