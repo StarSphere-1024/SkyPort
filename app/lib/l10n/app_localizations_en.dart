@@ -359,6 +359,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorOpenFailed => 'Port open failed';
 
   @override
+  String cannotOpenSerialPort(String port, String reason) {
+    return 'Unable to open serial port: $port — $reason';
+  }
+
+  @override
+  String get openPortAccessDenied => 'Access denied';
+
+  @override
   String get errorPermissionDenied => 'Permission denied';
 
   @override

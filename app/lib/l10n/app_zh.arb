@@ -141,6 +141,8 @@
   "errorSearchQueryTooLarge": "搜索内容超过 64 KiB UTF-8 字节限制。",
   "errorPortNotFound": "未找到串口",
   "errorOpenFailed": "串口打开失败",
+  "cannotOpenSerialPort": "无法打开串口：{port} — {reason}",
+  "openPortAccessDenied": "拒绝访问",
   "errorPermissionDenied": "权限不足",
   "errorUnsupportedConfiguration": "不支持此配置",
   "errorReadFailed": "串口读取失败",

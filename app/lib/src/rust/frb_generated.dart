@@ -4,11 +4,14 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
 import 'frb_generated.io.dart'
     if (dart.library.js_interop) 'frb_generated.web.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// Main entrypoint of the Rust API
@@ -1412,6 +1415,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  OpenPortFailure dco_decode_box_autoadd_open_port_failure(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_open_port_failure(raw);
+  }
+
+  @protected
   Parity dco_decode_box_autoadd_parity(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_parity(raw);
@@ -1520,13 +1529,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CoreError dco_decode_core_error(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return CoreError(
       kind: dco_decode_error_kind(arr[0]),
       code: dco_decode_opt_box_autoadd_error_code(arr[1]),
       message: dco_decode_String(arr[2]),
       bytesWritten: dco_decode_CastedPrimitive_u_64(arr[3]),
+      openPortFailure: dco_decode_opt_box_autoadd_open_port_failure(arr[4]),
     );
   }
 
@@ -1772,6 +1782,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  OpenPortFailure dco_decode_open_port_failure(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return OpenPortFailure(
+      portName: dco_decode_String(arr[0]),
+      reason: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
   int? dco_decode_opt_CastedPrimitive_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_CastedPrimitive_i_64(raw);
@@ -1880,6 +1902,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Newline? dco_decode_opt_box_autoadd_newline(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_newline(raw);
+  }
+
+  @protected
+  OpenPortFailure? dco_decode_opt_box_autoadd_open_port_failure(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_open_port_failure(raw);
   }
 
   @protected
@@ -2576,6 +2604,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  OpenPortFailure sse_decode_box_autoadd_open_port_failure(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_open_port_failure(deserializer));
+  }
+
+  @protected
   Parity sse_decode_box_autoadd_parity(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_parity(deserializer));
@@ -2711,11 +2747,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_code = sse_decode_opt_box_autoadd_error_code(deserializer);
     var var_message = sse_decode_String(deserializer);
     var var_bytesWritten = sse_decode_CastedPrimitive_u_64(deserializer);
+    var var_openPortFailure = sse_decode_opt_box_autoadd_open_port_failure(
+      deserializer,
+    );
     return CoreError(
       kind: var_kind,
       code: var_code,
       message: var_message,
       bytesWritten: var_bytesWritten,
+      openPortFailure: var_openPortFailure,
     );
   }
 
@@ -3026,6 +3066,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  OpenPortFailure sse_decode_open_port_failure(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_portName = sse_decode_String(deserializer);
+    var var_reason = sse_decode_String(deserializer);
+    return OpenPortFailure(portName: var_portName, reason: var_reason);
+  }
+
+  @protected
   int? sse_decode_opt_CastedPrimitive_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -3210,6 +3258,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_newline(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  OpenPortFailure? sse_decode_opt_box_autoadd_open_port_failure(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_open_port_failure(deserializer));
     } else {
       return null;
     }
@@ -3984,6 +4045,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_open_port_failure(
+    OpenPortFailure self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_open_port_failure(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_parity(Parity self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_parity(self, serializer);
@@ -4111,6 +4181,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_error_code(self.code, serializer);
     sse_encode_String(self.message, serializer);
     sse_encode_CastedPrimitive_u_64(self.bytesWritten, serializer);
+    sse_encode_opt_box_autoadd_open_port_failure(
+      self.openPortFailure,
+      serializer,
+    );
   }
 
   @protected
@@ -4347,6 +4421,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_open_port_failure(
+    OpenPortFailure self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.portName, serializer);
+    sse_encode_String(self.reason, serializer);
+  }
+
+  @protected
   void sse_encode_opt_CastedPrimitive_i_64(
     int? self,
     SseSerializer serializer,
@@ -4544,6 +4628,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_newline(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_open_port_failure(
+    OpenPortFailure? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_open_port_failure(self, serializer);
     }
   }
 

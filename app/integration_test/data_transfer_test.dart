@@ -23,7 +23,6 @@ import 'package:skyport/providers/theme_provider.dart';
 import 'package:skyport/providers/ui_settings_provider.dart';
 import 'package:skyport/src/rust/api.dart' as rust;
 import 'package:skyport/src/rust/frb_generated.dart';
-import 'package:skyport/utils/error_messages.dart';
 import 'package:skyport/widgets/connection_rail.dart';
 import 'package:skyport/widgets/right_panel/send_input_widget.dart';
 import 'package:skyport/widgets/application_settings.dart';
@@ -626,13 +625,48 @@ void main() {
       final reconnectController = container!.read(
         uiControllerProvider.notifier,
       );
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(HomePage)),
+      );
+      final noticeText = find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.byType(SelectableText),
+      );
+      final serialPath = Platform.environment['SKYPORT_PTY']!;
+      final missingTarget = '$serialPath-missing';
+      expect(
+        container.read(uiControllerProvider).connection,
+        UiConnection.connected,
+      );
+      await tester.runAsync(
+        () => reconnectController.switchPort(missingTarget),
+      );
+      await _until(tester, () => noticeText.evaluate().isNotEmpty);
+      expect(
+        container.read(uiControllerProvider).connection,
+        UiConnection.disconnected,
+      );
+      expect(
+        tester.widget<SelectableText>(noticeText).data,
+        strings.cannotOpenSerialPort(missingTarget, strings.errorPortNotFound),
+      );
+      expect(find.byType(SnackBarAction), findsNothing);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(HomePage)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => reconnectController.switchPort(serialPath));
+      await _until(
+        tester,
+        () =>
+            container!.read(uiControllerProvider).connection ==
+            UiConnection.connected,
+      );
+
       reconnectController.setAutoReconnect(true);
       await _until(
         tester,
         () => container!.read(uiControllerProvider).autoReconnect,
-      );
-      final strings = AppLocalizations.of(
-        tester.element(find.byType(HomePage)),
       );
       if (tester
           .widget<ConnectionRail>(find.byType(ConnectionRail))
@@ -651,10 +685,6 @@ void main() {
             UiConnection.reconnecting,
       );
       final reconnectingNotice = strings.disconnectedReconnecting;
-      final noticeText = find.descendant(
-        of: find.byType(SnackBar),
-        matching: find.byType(SelectableText),
-      );
       expect(
         tester.widget<SelectableText>(noticeText).data,
         reconnectingNotice,
@@ -769,8 +799,9 @@ void main() {
       );
       expect(
         tester.widget<SelectableText>(noticeText).data,
-        localizedError(strings, container.read(uiControllerProvider).error!),
+        strings.cannotOpenSerialPort(serialPath, strings.errorPortNotFound),
       );
+      expect(find.byType(SnackBarAction), findsNothing);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       container?.dispose();

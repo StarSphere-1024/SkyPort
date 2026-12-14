@@ -4,10 +4,11 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `dispatch`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 Future<CreateCoreReply> createCore({
   required String dataDirectory,
@@ -442,17 +443,23 @@ class CoreError {
   final ErrorCode? code;
   final String message;
   final int bytesWritten;
+  final OpenPortFailure? openPortFailure;
 
   const CoreError({
     required this.kind,
     this.code,
     required this.message,
     required this.bytesWritten,
+    this.openPortFailure,
   });
 
   @override
   int get hashCode =>
-      kind.hashCode ^ code.hashCode ^ message.hashCode ^ bytesWritten.hashCode;
+      kind.hashCode ^
+      code.hashCode ^
+      message.hashCode ^
+      bytesWritten.hashCode ^
+      openPortFailure.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -462,7 +469,8 @@ class CoreError {
           kind == other.kind &&
           code == other.code &&
           message == other.message &&
-          bytesWritten == other.bytesWritten;
+          bytesWritten == other.bytesWritten &&
+          openPortFailure == other.openPortFailure;
 }
 
 class CreateCoreReply {
@@ -859,6 +867,24 @@ class LogSnapshot {
 }
 
 enum Newline { none, lf, cr, crLf }
+
+class OpenPortFailure {
+  final String portName;
+  final String reason;
+
+  const OpenPortFailure({required this.portName, required this.reason});
+
+  @override
+  int get hashCode => portName.hashCode ^ reason.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OpenPortFailure &&
+          runtimeType == other.runtimeType &&
+          portName == other.portName &&
+          reason == other.reason;
+}
 
 enum Parity { none, odd, even }
 

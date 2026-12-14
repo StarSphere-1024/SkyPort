@@ -703,7 +703,7 @@ fn handle_command(
                             let retry = keep_reconnecting && retryable_connection_error(&error);
                             publish_disconnected(shared, error.clone(), retry);
                             *reconnect_at = retry.then(|| Instant::now() + Duration::from_secs(1));
-                            Err(error)
+                            Err(with_open_port_failure(error, config.serial.port_name))
                         }
                     }
                 }
@@ -862,6 +862,16 @@ fn handle_command(
         Err(error) => complete_failure(shared, id, error),
     }
 }
+fn with_open_port_failure(mut error: CoreError, port_name: String) -> CoreError {
+    error
+        .open_port_failure
+        .get_or_insert_with(|| crate::OpenPortFailure {
+            port_name,
+            reason: error.message.clone(),
+        });
+    error
+}
+
 fn apply_config(
     shared: &Shared,
     dir: &Path,
@@ -920,7 +930,7 @@ fn apply_config(
                 let retry = config.serial.auto_reconnect && retryable_connection_error(&error);
                 publish_disconnected(shared, error.clone(), retry);
                 *reconnect_at = retry.then(|| Instant::now() + Duration::from_secs(1));
-                return Err(error);
+                return Err(with_open_port_failure(error, config.serial.port_name));
             }
         }
     } else if !config.serial.auto_reconnect || config.serial.port_name.is_empty() {
