@@ -141,6 +141,14 @@
   "errorSearchQueryTooLarge": "Search query exceeds the 64 KiB UTF-8 limit.",
   "errorPortNotFound": "Port not found",
   "errorOpenFailed": "Port open failed",
+  "cannotOpenSerialPort": "Unable to open serial port: {port} — {reason}",
+  "@cannotOpenSerialPort": {
+    "placeholders": {
+      "port": {"type": "String"},
+      "reason": {"type": "String"}
+    }
+  },
+  "openPortAccessDenied": "Access denied",
   "errorPermissionDenied": "Permission denied",
   "errorUnsupportedConfiguration": "Unsupported configuration",
   "errorReadFailed": "Serial read failed",

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skyport/host_core.dart';
 import 'package:skyport/l10n/app_localizations.dart';
@@ -60,6 +61,100 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SnackBar), findsNothing);
   });
+
+  for (final (locale, kind, raw, expected) in [
+    (
+      'zh',
+      rust.ErrorKind.permissionDenied,
+      'Permission denied from driver',
+      '无法打开串口：COM3 — 拒绝访问',
+    ),
+    (
+      'en',
+      rust.ErrorKind.openFailed,
+      'Access denied (native device initialization diagnostic)',
+      'Unable to open serial port: COM3 — Access denied (native device initialization diagnostic)',
+    ),
+  ]) {
+    testWidgets('serial open failure is directly readable in $locale', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(240, 360));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final error = rust.CoreError(
+        kind: kind,
+        message: 'Summary for diagnostic dialog',
+        bytesWritten: 0,
+        openPortFailure: rust.OpenPortFailure(portName: 'COM3', reason: raw),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(locale),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showErrorNotice(context, error),
+                child: const Icon(Icons.warning),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.warning));
+      await tester.pumpAndSettle();
+      final snack = find.byType(SnackBar);
+      final text = find.descendant(
+        of: snack,
+        matching: find.byType(SelectableText),
+      );
+      final close = find.descendant(
+        of: snack,
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<SelectableText>(text).data, expected);
+      expect(find.byType(SnackBarAction), findsNothing);
+      expect(
+        tester.getSize(text).height,
+        greaterThan(tester.getSize(close).height / 2),
+      );
+      expect(tester.takeException(), isNull);
+      if (locale == 'en') {
+        String? copied;
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await tester.tap(text);
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        expect(copied, expected);
+      }
+
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(snack, findsNothing);
+
+      await tester.tap(find.byIcon(Icons.warning));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(snack, findsNothing);
+    });
+  }
 
   testWidgets(
     'partial writes keep byte progress and reveal raw diagnostics only on request',

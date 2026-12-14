@@ -1654,11 +1654,14 @@ impl SseDecode for crate::api::CoreError {
         let mut var_code = <Option<crate::api::ErrorCode>>::sse_decode(deserializer);
         let mut var_message = <String>::sse_decode(deserializer);
         let mut var_bytesWritten = <u64>::sse_decode(deserializer);
+        let mut var_openPortFailure =
+            <Option<crate::api::OpenPortFailure>>::sse_decode(deserializer);
         return crate::api::CoreError {
             kind: var_kind,
             code: var_code,
             message: var_message,
             bytes_written: var_bytesWritten,
+            open_port_failure: var_openPortFailure,
         };
     }
 }
@@ -2065,6 +2068,18 @@ impl SseDecode for crate::api::Newline {
     }
 }
 
+impl SseDecode for crate::api::OpenPortFailure {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_portName = <String>::sse_decode(deserializer);
+        let mut var_reason = <String>::sse_decode(deserializer);
+        return crate::api::OpenPortFailure {
+            port_name: var_portName,
+            reason: var_reason,
+        };
+    }
+}
+
 impl SseDecode for Option<i64> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2224,6 +2239,17 @@ impl SseDecode for Option<crate::api::Newline> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::Newline>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::OpenPortFailure> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::OpenPortFailure>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -2929,6 +2955,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::CoreError {
             self.code.into_into_dart().into_dart(),
             self.message.into_into_dart().into_dart(),
             self.bytes_written.into_into_dart().into_dart(),
+            self.open_port_failure.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3261,6 +3288,24 @@ impl flutter_rust_bridge::IntoDart for crate::api::Newline {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::Newline {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::Newline> for crate::api::Newline {
     fn into_into_dart(self) -> crate::api::Newline {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::OpenPortFailure {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.port_name.into_into_dart().into_dart(),
+            self.reason.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::OpenPortFailure {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::OpenPortFailure>
+    for crate::api::OpenPortFailure
+{
+    fn into_into_dart(self) -> crate::api::OpenPortFailure {
         self
     }
 }
@@ -3759,6 +3804,7 @@ impl SseEncode for crate::api::CoreError {
         <Option<crate::api::ErrorCode>>::sse_encode(self.code, serializer);
         <String>::sse_encode(self.message, serializer);
         <u64>::sse_encode(self.bytes_written, serializer);
+        <Option<crate::api::OpenPortFailure>>::sse_encode(self.open_port_failure, serializer);
     }
 }
 
@@ -4104,6 +4150,14 @@ impl SseEncode for crate::api::Newline {
     }
 }
 
+impl SseEncode for crate::api::OpenPortFailure {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.port_name, serializer);
+        <String>::sse_encode(self.reason, serializer);
+    }
+}
+
 impl SseEncode for Option<i64> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4250,6 +4304,16 @@ impl SseEncode for Option<crate::api::Newline> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::Newline>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::OpenPortFailure> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::OpenPortFailure>::sse_encode(value, serializer);
         }
     }
 }

@@ -764,6 +764,18 @@ abstract class AppLocalizations {
   /// **'Port open failed'**
   String get errorOpenFailed;
 
+  /// No description provided for @cannotOpenSerialPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open serial port: {port} — {reason}'**
+  String cannotOpenSerialPort(String port, String reason);
+
+  /// No description provided for @openPortAccessDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Access denied'**
+  String get openPortAccessDenied;
+
   /// No description provided for @errorPermissionDenied.
   ///
   /// In en, this message translates to:

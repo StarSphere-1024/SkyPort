@@ -353,6 +353,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorOpenFailed => '串口打开失败';
 
   @override
+  String cannotOpenSerialPort(String port, String reason) {
+    return '无法打开串口：$port — $reason';
+  }
+
+  @override
+  String get openPortAccessDenied => '拒绝访问';
+
+  @override
   String get errorPermissionDenied => '权限不足';
 
   @override

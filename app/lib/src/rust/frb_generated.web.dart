@@ -7,9 +7,12 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
@@ -162,6 +165,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Newline dco_decode_box_autoadd_newline(dynamic raw);
 
   @protected
+  OpenPortFailure dco_decode_box_autoadd_open_port_failure(dynamic raw);
+
+  @protected
   Parity dco_decode_box_autoadd_parity(dynamic raw);
 
   @protected
@@ -282,6 +288,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Newline dco_decode_newline(dynamic raw);
 
   @protected
+  OpenPortFailure dco_decode_open_port_failure(dynamic raw);
+
+  @protected
   int? dco_decode_opt_CastedPrimitive_i_64(dynamic raw);
 
   @protected
@@ -334,6 +343,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Newline? dco_decode_opt_box_autoadd_newline(dynamic raw);
+
+  @protected
+  OpenPortFailure? dco_decode_opt_box_autoadd_open_port_failure(dynamic raw);
 
   @protected
   Parity? dco_decode_opt_box_autoadd_parity(dynamic raw);
@@ -579,6 +591,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Newline sse_decode_box_autoadd_newline(SseDeserializer deserializer);
 
   @protected
+  OpenPortFailure sse_decode_box_autoadd_open_port_failure(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Parity sse_decode_box_autoadd_parity(SseDeserializer deserializer);
 
   @protected
@@ -709,6 +726,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Newline sse_decode_newline(SseDeserializer deserializer);
 
   @protected
+  OpenPortFailure sse_decode_open_port_failure(SseDeserializer deserializer);
+
+  @protected
   int? sse_decode_opt_CastedPrimitive_i_64(SseDeserializer deserializer);
 
   @protected
@@ -771,6 +791,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Newline? sse_decode_opt_box_autoadd_newline(SseDeserializer deserializer);
+
+  @protected
+  OpenPortFailure? sse_decode_opt_box_autoadd_open_port_failure(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Parity? sse_decode_opt_box_autoadd_parity(SseDeserializer deserializer);
@@ -1068,6 +1093,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_newline(Newline self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_open_port_failure(
+    OpenPortFailure self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_parity(Parity self, SseSerializer serializer);
 
   @protected
@@ -1227,6 +1258,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_newline(Newline self, SseSerializer serializer);
 
   @protected
+  void sse_encode_open_port_failure(
+    OpenPortFailure self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_CastedPrimitive_i_64(int? self, SseSerializer serializer);
 
   @protected
@@ -1304,6 +1341,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_newline(
     Newline? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_open_port_failure(
+    OpenPortFailure? self,
     SseSerializer serializer,
   );
 

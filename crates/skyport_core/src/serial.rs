@@ -134,7 +134,7 @@ fn native_open(config: &SerialConfig) -> Result<Box<dyn TransportPort>, CoreErro
     {
         let port = builder
             .open_native()
-            .map_err(|error| port_error(error, "open", &config.port_name, ErrorKind::OpenFailed))?;
+            .map_err(|error| port_error(error, &config.port_name, None))?;
         // serialport polls before write(), but a blocking POSIX write can still
         // stall on a large buffer after readiness. Preserve partial progress.
         use std::os::fd::AsRawFd;
@@ -197,7 +197,7 @@ fn native_open(config: &SerialConfig) -> Result<Box<dyn TransportPort>, CoreErro
     {
         let mut port = builder
             .open_native()
-            .map_err(|error| port_error(error, "open", &config.port_name, ErrorKind::OpenFailed))?;
+            .map_err(|error| port_error(error, &config.port_name, None))?;
         disable_modem_lines(
             &mut port,
             &config.port_name,
@@ -206,16 +206,11 @@ fn native_open(config: &SerialConfig) -> Result<Box<dyn TransportPort>, CoreErro
         Ok(Box::new(port))
     }
 }
-fn port_error(
-    error: serialport::Error,
-    operation: &str,
-    name: &str,
-    fallback: ErrorKind,
-) -> CoreError {
+fn port_error(error: serialport::Error, name: &str, setup_operation: Option<&str>) -> CoreError {
     let kind = match error.kind {
         // NoDevice also represents Unix EBUSY and Windows ERROR_ACCESS_DENIED.
-        serialport::ErrorKind::NoDevice if operation == "open" => fallback,
-        serialport::ErrorKind::Io(std::io::ErrorKind::NotFound) if operation == "open" => {
+        serialport::ErrorKind::NoDevice if setup_operation.is_none() => ErrorKind::OpenFailed,
+        serialport::ErrorKind::Io(std::io::ErrorKind::NotFound) if setup_operation.is_none() => {
             ErrorKind::PortNotFound
         }
         serialport::ErrorKind::NoDevice => ErrorKind::Disconnected,
@@ -223,12 +218,20 @@ fn port_error(
             ErrorKind::PermissionDenied
         }
         serialport::ErrorKind::InvalidInput => ErrorKind::UnsupportedConfiguration,
-        _ => fallback,
+        _ => ErrorKind::OpenFailed,
     };
-    CoreError::new(
+    let operation = setup_operation.unwrap_or("open");
+    let mut failure = CoreError::new(
         kind,
         format!("{operation} serial port {name}: {}", error.description),
-    )
+    );
+    if setup_operation.is_none() {
+        failure.open_port_failure = Some(crate::OpenPortFailure {
+            port_name: name.into(),
+            reason: error.description,
+        });
+    }
+    failure
 }
 
 pub(crate) fn set_read_timeout(
@@ -247,10 +250,10 @@ fn disable_modem_lines(
     hardware_flow_control: bool,
 ) -> Result<(), CoreError> {
     port.write_data_terminal_ready(false)
-        .map_err(|error| port_error(error, "clear DTR on", name, ErrorKind::OpenFailed))?;
+        .map_err(|error| port_error(error, name, Some("clear DTR on")))?;
     if !hardware_flow_control {
         port.write_request_to_send(false)
-            .map_err(|error| port_error(error, "clear RTS on", name, ErrorKind::OpenFailed))?;
+            .map_err(|error| port_error(error, name, Some("clear RTS on")))?;
     }
     Ok(())
 }
@@ -437,32 +440,36 @@ mod tests {
         for (source, operation, expected) in [
             (
                 serialport::ErrorKind::NoDevice,
-                "open",
+                None,
                 crate::ErrorKind::OpenFailed,
             ),
             (
                 serialport::ErrorKind::Io(std::io::ErrorKind::NotFound),
-                "open",
+                None,
                 crate::ErrorKind::PortNotFound,
             ),
             (
                 serialport::ErrorKind::Io(std::io::ErrorKind::PermissionDenied),
-                "open",
+                None,
                 crate::ErrorKind::PermissionDenied,
             ),
             (
                 serialport::ErrorKind::NoDevice,
-                "set read timeout on",
+                Some("clear DTR on"),
                 crate::ErrorKind::Disconnected,
             ),
         ] {
             let error = super::port_error(
                 serialport::Error::new(source, "native serial failure"),
-                operation,
                 "port",
-                crate::ErrorKind::OpenFailed,
+                operation,
             );
             assert_eq!(error.kind, expected);
+            if operation.is_none() {
+                let failure = error.open_port_failure.unwrap();
+                assert_eq!(failure.port_name, "port");
+                assert_eq!(failure.reason, "native serial failure");
+            }
         }
     }
 

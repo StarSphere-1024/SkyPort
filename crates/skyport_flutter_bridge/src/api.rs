@@ -290,11 +290,18 @@ pub enum ErrorCode {
     SearchQueryTooLarge,
 }
 #[derive(Clone, Debug)]
+pub struct OpenPortFailure {
+    pub port_name: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct CoreError {
     pub kind: ErrorKind,
     pub code: Option<ErrorCode>,
     pub message: String,
     pub bytes_written: u64,
+    pub open_port_failure: Option<OpenPortFailure>,
 }
 #[derive(Clone, Copy, Debug)]
 pub enum ConnectionState {
@@ -469,6 +476,10 @@ impl From<core::CoreError> for CoreError {
             code: error.code.map(Into::into),
             message: error.message,
             bytes_written: error.bytes_written,
+            open_port_failure: error.open_port_failure.map(|failure| OpenPortFailure {
+                port_name: failure.port_name,
+                reason: failure.reason,
+            }),
         }
     }
 }

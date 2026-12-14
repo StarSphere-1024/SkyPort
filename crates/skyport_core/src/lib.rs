@@ -70,11 +70,18 @@ pub enum ErrorCode {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct OpenPortFailure {
+    pub port_name: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CoreError {
     pub kind: ErrorKind,
     pub code: Option<ErrorCode>,
     pub message: String,
     pub bytes_written: u64,
+    pub open_port_failure: Option<OpenPortFailure>,
 }
 impl CoreError {
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
@@ -83,6 +90,7 @@ impl CoreError {
             code: None,
             message: message.into(),
             bytes_written: 0,
+            open_port_failure: None,
         }
     }
     pub fn with_code(mut self, code: ErrorCode) -> Self {
