@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/ui_state.dart';
 import '../../providers/ui_controller.dart';
+import '../../theme.dart';
 
 class SendInputWidget extends ConsumerStatefulWidget {
   const SendInputWidget({super.key});
@@ -177,7 +178,7 @@ class _SendInputWidgetState extends ConsumerState<SendInputWidget> {
     return TextFormField(
       controller: _sendController,
       focusNode: _focusNode,
-      style: const TextStyle(fontFamily: 'monospace'),
+      style: const TextStyle(fontFamily: kCodeFontFamily),
       decoration: InputDecoration(
         border: const OutlineInputBorder(),
         labelText: l10n.enterDataToSend,

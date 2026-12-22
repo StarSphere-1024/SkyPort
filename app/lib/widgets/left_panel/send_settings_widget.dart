@@ -59,7 +59,7 @@ class SendSettingsWidget extends ConsumerWidget {
             Row(
               children: [
                 SizedBox(
-                  width: 60,
+                  width: 76,
                   child: TextFormField(
                     initialValue: (settings.autoSendIntervalMs / 1000)
                         .toString(),
@@ -67,13 +67,14 @@ class SendSettingsWidget extends ConsumerWidget {
                       decimal: true,
                     ),
                     style: Theme.of(context).textTheme.bodyMedium,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
+                      suffixText: l10n.secondsUnit,
                       isDense: true,
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 0,
                         vertical: 8,
                       ),
-                      border: OutlineInputBorder(
+                      border: const OutlineInputBorder(
                         borderRadius: BorderRadius.all(Radius.circular(12)),
                       ),
                     ),
@@ -100,12 +101,7 @@ class SendSettingsWidget extends ConsumerWidget {
                     },
                   ),
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  l10n.secondsUnit,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 12),
                 Switch(
                   value: settings.autoSendEnabled,
                   onChanged: (v) => controller.setSendSettings(

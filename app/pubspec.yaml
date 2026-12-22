@@ -43,6 +43,22 @@ flutter:
   generate: true
   assets:
     - assets/icon.svg
+    - assets/fonts/maple_mono/LICENSE.txt
+  fonts:
+    - family: MapleMonoUI
+      fonts:
+        - asset: assets/fonts/maple_mono/MapleMonoNL-UI.ttf
+    # Maple Mono v7.9, official MapleMonoNL-TTF-AutoHint.zip (SIL OFL 1.1).
+    - family: MapleMonoNL
+      fonts:
+        - asset: assets/fonts/maple_mono/MapleMonoNL-Regular.ttf
+        - asset: assets/fonts/maple_mono/MapleMonoNL-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/maple_mono/MapleMonoNL-Italic.ttf
+          style: italic
+        - asset: assets/fonts/maple_mono/MapleMonoNL-BoldItalic.ttf
+          weight: 700
+          style: italic
 
 flutter_launcher_icons:
   # Android uses native adaptive/vector resources derived from assets/icon.svg.

@@ -294,7 +294,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoSend => '自动发送';
 
   @override
-  String get secondsUnit => '秒';
+  String get secondsUnit => 's';
 
   @override
   String get exportLogs => '导出日志';

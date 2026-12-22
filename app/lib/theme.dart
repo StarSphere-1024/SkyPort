@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const String kCodeFontFamily = 'monospace';
+const String kCodeFontFamily = 'MapleMonoNL';
 
 extension CodeTextTheme on TextTheme {
   TextStyle get code => bodyMedium!.copyWith(fontFamily: kCodeFontFamily);
@@ -10,7 +10,8 @@ ThemeData getLightTheme(Color seedColor) {
   return ThemeData(
     colorScheme: ColorScheme.fromSeed(seedColor: seedColor),
     useMaterial3: true,
-    fontFamily: 'Microsoft YaHei',
+    fontFamily: kCodeFontFamily,
+    fontFamilyFallback: const ['MapleMonoUI'],
   );
 }
 
@@ -22,6 +23,7 @@ ThemeData getDarkTheme(Color seedColor) {
       brightness: Brightness.dark,
     ),
     useMaterial3: true,
-    fontFamily: 'Microsoft YaHei',
+    fontFamily: kCodeFontFamily,
+    fontFamilyFallback: const ['MapleMonoUI'],
   );
 }

@@ -65,10 +65,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noPortsFound => 'No ports found';
 
   @override
-  String get connect => 'Connect';
+  String get connect => 'Open';
 
   @override
-  String get disconnect => 'Disconnect';
+  String get disconnect => 'Close';
 
   @override
   String get switchPort => 'Switch';
@@ -141,10 +141,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hexSend => 'Hex Send';
 
   @override
-  String get appendNewline => 'Append newline';
+  String get appendNewline => 'Line ending';
 
   @override
-  String get newlineMode => 'Append newline';
+  String get newlineMode => 'Line ending';
 
   @override
   String get enterDataToSend => 'Enter data to send';

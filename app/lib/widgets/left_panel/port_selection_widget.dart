@@ -113,8 +113,10 @@ class _PortSelectionWidgetState extends ConsumerState<PortSelectionWidget> {
           ),
           const SizedBox(width: 8),
           ConstrainedBox(
-            // Transient status labels must leave room for the port selector.
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+            // Reserve the same width for every connection state.
+            constraints: BoxConstraints.tightFor(
+              width: math.min(104, constraints.maxWidth / 2),
+            ),
             child: Padding(
               padding: const EdgeInsets.only(top: 22),
               child: FilledButton.icon(

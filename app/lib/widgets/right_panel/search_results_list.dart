@@ -10,6 +10,7 @@ import '../../providers/search_controller.dart';
 import '../../providers/ui_controller.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../src/rust/api.dart' as rust;
+import '../../theme.dart';
 import '../../utils/constants.dart';
 import 'receive_display_widget.dart';
 
@@ -199,7 +200,7 @@ class _SearchResultsListState extends ConsumerState<SearchResultsList> {
     if (hit != null) _reveal(search.navigation, hit.recordId);
     final theme = Theme.of(context);
     final style = theme.textTheme.bodyMedium!.copyWith(
-      fontFamily: 'monospace',
+      fontFamily: kCodeFontFamily,
       fontSize: 18,
       height: 1.3,
     );

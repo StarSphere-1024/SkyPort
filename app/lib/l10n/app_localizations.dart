@@ -209,13 +209,13 @@ abstract class AppLocalizations {
   /// No description provided for @connect.
   ///
   /// In en, this message translates to:
-  /// **'Connect'**
+  /// **'Open'**
   String get connect;
 
   /// No description provided for @disconnect.
   ///
   /// In en, this message translates to:
-  /// **'Disconnect'**
+  /// **'Close'**
   String get disconnect;
 
   /// No description provided for @switchPort.
@@ -359,13 +359,13 @@ abstract class AppLocalizations {
   /// No description provided for @appendNewline.
   ///
   /// In en, this message translates to:
-  /// **'Append newline'**
+  /// **'Line ending'**
   String get appendNewline;
 
   /// No description provided for @newlineMode.
   ///
   /// In en, this message translates to:
-  /// **'Append newline'**
+  /// **'Line ending'**
   String get newlineMode;
 
   /// No description provided for @enterDataToSend.

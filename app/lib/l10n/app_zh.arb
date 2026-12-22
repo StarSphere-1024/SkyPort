@@ -101,7 +101,7 @@
   "logBufferSizeError": "16-512之间的整数",
   "enableAnsi": "启用 ANSI",
   "autoSend": "自动发送",
-  "secondsUnit": "秒",
+  "secondsUnit": "s",
   "exportLogs": "导出日志",
   "exportPath": "导出路径",
   "exportPathHint": "日志导出的默认文件夹",
