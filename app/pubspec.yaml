@@ -1,7 +1,7 @@
 name: skyport
 description: "A serial port debugging assistant."
 publish_to: "none"
-version: 2.1.2+5
+version: 2.1.3+6
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
