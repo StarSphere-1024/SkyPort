@@ -143,14 +143,28 @@ fn idle_core_wakes_for_commands_and_close_before_the_next_port_scan() {
 
 #[test]
 fn subscription_long_wait_wakes_for_events_and_close_in_sequence() {
+    struct EmptyBackend;
+    impl skyport_core::SerialBackend for EmptyBackend {
+        fn ports(&self) -> Result<Vec<skyport_core::PortInfo>, skyport_core::CoreError> {
+            Ok(Vec::new())
+        }
+
+        fn open(
+            &self,
+            _: &skyport_core::SerialConfig,
+        ) -> Result<Box<dyn skyport_core::TransportPort>, skyport_core::CoreError> {
+            panic!("subscription wake test must not open a serial port");
+        }
+    }
+
     let dir = tempfile::tempdir().unwrap();
-    let core = AppCore::create(options(dir.path().into(), String::new())).unwrap();
+    let core = AppCore::create_with_backend(
+        options(dir.path().into(), String::new()),
+        Some(std::sync::Arc::new(EmptyBackend)),
+    )
+    .unwrap();
     let (snapshot, events) = core.subscribe().unwrap();
     let mut sequence = snapshot.sequence;
-    while let Some(event) = events.recv_timeout(Duration::ZERO).unwrap() {
-        assert_eq!(event.sequence, sequence + 1);
-        sequence = event.sequence;
-    }
     assert!(events
         .recv_timeout(Duration::from_millis(20))
         .unwrap()
