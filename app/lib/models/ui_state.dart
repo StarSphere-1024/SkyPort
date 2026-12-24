@@ -79,7 +79,7 @@ class UiState {
   final int trimmedBytes;
   final int trimmedRecords;
   final bool logIncomplete;
-  final bool dataGap;
+  final bool logUpdatesStopped;
 
   UiState({
     required this.sequence,
@@ -112,13 +112,10 @@ class UiState {
     required this.trimmedBytes,
     required this.trimmedRecords,
     required this.logIncomplete,
-    this.dataGap = false,
+    this.logUpdatesStopped = false,
   });
 
-  factory UiState.fromSnapshot(
-    rust.AppSnapshot snapshot, {
-    bool dataGap = false,
-  }) {
+  factory UiState.fromSnapshot(rust.AppSnapshot snapshot) {
     final chunks = <LogChunk>[];
     var entries = <LogEntry>[];
     for (final record in snapshot.log.records) {
@@ -167,7 +164,6 @@ class UiState {
       trimmedBytes: snapshot.log.trimmedBytes,
       trimmedRecords: snapshot.log.trimmedRecords,
       logIncomplete: snapshot.log.incomplete,
-      dataGap: dataGap,
     );
   }
   UiState withState(rust.AppState update) => UiState(
@@ -201,7 +197,7 @@ class UiState {
     trimmedBytes: trimmedBytes,
     trimmedRecords: trimmedRecords,
     logIncomplete: logIncomplete,
-    dataGap: dataGap,
+    logUpdatesStopped: logUpdatesStopped,
   );
 
   UiState withEvent(rust.Event event) => withEvents([event]);
@@ -454,7 +450,7 @@ class UiState {
     );
   }
 
-  UiState withDataGap(bool value) => _copy(dataGap: value);
+  UiState withLogUpdatesStopped(bool value) => _copy(logUpdatesStopped: value);
   UiState withBridgeError(rust.CoreError value) => _copy(
     error: value,
     replaceError: true,
@@ -476,7 +472,7 @@ class UiState {
     int? trimmedBytes,
     int? trimmedRecords,
     bool? logIncomplete,
-    bool? dataGap,
+    bool? logUpdatesStopped,
   }) => UiState(
     sequence: sequence ?? this.sequence,
     appliedConfig: replaceAppliedConfig ? appliedConfig : this.appliedConfig,
@@ -508,7 +504,7 @@ class UiState {
     trimmedBytes: trimmedBytes ?? this.trimmedBytes,
     trimmedRecords: trimmedRecords ?? this.trimmedRecords,
     logIncomplete: logIncomplete ?? this.logIncomplete,
-    dataGap: dataGap ?? this.dataGap,
+    logUpdatesStopped: logUpdatesStopped ?? this.logUpdatesStopped,
   );
 
   static UiPort _uiPort(rust.PortInfo port) => UiPort(

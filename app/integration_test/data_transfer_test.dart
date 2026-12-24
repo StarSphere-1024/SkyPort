@@ -83,6 +83,20 @@ void main() {
         );
         expect(saved!['serial']['auto_reconnect'], enabled);
       }
+
+      await tester.runAsync(
+        () => rust.cancelSubscription(subscription: bootstrap.subscription),
+      );
+      final stopped = find.text(l10n.logUpdatesStopped);
+      await _until(tester, () => stopped.evaluate().isNotEmpty);
+      await tester.tap(
+        find.descendant(
+          of: find.ancestor(of: stopped, matching: find.byType(Row)).first,
+          matching: find.widgetWithIcon(IconButton, Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(stopped, findsNothing);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
@@ -417,7 +431,7 @@ void main() {
       state = container.read(uiControllerProvider);
       expect(state.autoSendInput, 'AB');
       expect(state.error, isNull);
-      expect(state.dataGap, isFalse);
+      expect(state.logUpdatesStopped, isFalse);
 
       // Saturate an actual bounded subscription while no UI consumes it.
       await tester.pumpWidget(const SizedBox.shrink());
@@ -426,7 +440,7 @@ void main() {
       final beforeOverflow = (await tester.runAsync(
         () => rust.subscribe(handle: handle),
       ))!;
-      await tester.runAsync(() async {
+      final recoverySequence = (await tester.runAsync(() async {
         final payload = 'Q' * (512 * 1024);
         for (var index = 0; index < 50; index++) {
           final accepted = await rust.updateConfig(
@@ -440,14 +454,15 @@ void main() {
           patch: const rust.ConfigPatch(autoSendInput: 'AB'),
         );
         final deadline = DateTime.now().add(const Duration(seconds: 10));
-        while ((await rust.snapshot(handle: handle)).snapshot!.autoSendInput !=
-            'AB') {
+        while (true) {
+          final snapshot = (await rust.snapshot(handle: handle)).snapshot!;
+          if (snapshot.autoSendInput == 'AB') return snapshot.sequence;
           if (DateTime.now().isAfter(deadline)) {
             fail('core did not drain queued input patches');
           }
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
-      });
+      }))!;
       container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -468,21 +483,21 @@ void main() {
       );
       await _until(tester, () {
         final current = container!.read(uiControllerProvider);
-        return current.dataGap && current.error == null;
+        return current.sequence >= recoverySequence && current.error == null;
       });
+      expect(find.text(l10n.logUpdatesStopped), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(container.read(uiControllerProvider).txBytes, 15);
       expect(container.read(uiControllerProvider).rxBytes, 5);
       await tester.tap(find.byTooltip(l10n.clearReceiveArea));
       await _until(
         tester,
-        () =>
-            container!.read(uiControllerProvider).txBytes == 0 &&
-            !container.read(uiControllerProvider).dataGap,
+        () => container!.read(uiControllerProvider).txBytes == 0,
       );
       state = container.read(uiControllerProvider);
       expect(state.rxBytes, 0);
       expect(state.logs.chunks, isEmpty);
-      expect(state.dataGap, isFalse);
+      expect(state.logUpdatesStopped, isFalse);
       await _exercisePendingAppends(tester, container, handle);
       await _exerciseReadingAnchor(tester, container);
 
@@ -922,7 +937,7 @@ Future<void> _exercisePendingAppends(
   expect(current().logs.chunks.expand((chunk) => chunk.entries).last.data, [
     0xff,
   ]);
-  expect(current().dataGap, isFalse);
+  expect(current().logUpdatesStopped, isFalse);
   expect(current().error, isNull);
   await tester.runAsync(
     () => container.read(uiControllerProvider.notifier).clearLog(),

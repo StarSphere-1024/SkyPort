@@ -96,7 +96,7 @@ def main() -> None:
                             process.wait()
                     output.seek(0)
                     print(output.read(), end="")
-            print(f"FLUTTER_PTY_UI_SMOKE_OK: exact text/Hex TX={received.hex()}, binary RX=00fffe0d0a, dispose/resubscribe, bounded overflow recovery, clear+stats+gap reset, en/zh selection translation, all flow modes saved/reloaded/applied after core restart, reconnect notice/retry/recovery/user-stop/manual-connect regression")
+            print(f"FLUTTER_PTY_UI_SMOKE_OK: exact text/Hex TX={received.hex()}, binary RX=00fffe0d0a, dispose/resubscribe, silent overflow recovery, stopped-view notice dismissal, clear+stats reset, en/zh selection translation, all flow modes saved/reloaded/applied after core restart, reconnect notice/retry/recovery/user-stop/manual-connect regression")
         finally:
             for fd in (current_master, current_slave):
                 try:

@@ -128,14 +128,14 @@ class UiController extends Notifier<UiState> {
           final error = reply.error!;
           if (error.kind == rust.ErrorKind.queueOverflow) {
             _failPending(error);
-            state = state.withBridgeError(error).withDataGap(true);
             if (!await _resubscribe()) return;
             continue;
           }
           _failPending(error);
-          if (error.kind != rust.ErrorKind.closed) {
-            state = state.withBridgeError(error).withDataGap(true);
-          }
+          final stopped = state.withLogUpdatesStopped(true);
+          state = error.kind == rust.ErrorKind.closed
+              ? stopped
+              : stopped.withBridgeError(error);
           return;
         }
         var sequence = state.sequence;
@@ -152,7 +152,6 @@ class UiController extends Notifier<UiState> {
                   bytesWritten: 0,
                 );
             _failPending(error);
-            state = state.withBridgeError(error).withDataGap(true);
             if (!await _resubscribe()) return;
             continue consume;
           }
@@ -177,7 +176,7 @@ class UiController extends Notifier<UiState> {
         bytesWritten: 0,
       );
       _failPending(fatal);
-      state = state.withBridgeError(fatal).withDataGap(true);
+      state = state.withBridgeError(fatal).withLogUpdatesStopped(true);
     }
   }
 
@@ -187,13 +186,13 @@ class UiController extends Notifier<UiState> {
     final reply = await rust.subscribe(handle: _handle);
     if (reply.error != null) {
       _failPending(reply.error!);
-      state = state.withBridgeError(reply.error!);
+      state = state.withBridgeError(reply.error!).withLogUpdatesStopped(true);
       return false;
     }
     _subscription = reply.subscription!;
     _streamFailure = null;
     LogEntry.clearSpanCache();
-    state = UiState.fromSnapshot(reply.snapshot!, dataGap: true);
+    state = UiState.fromSnapshot(reply.snapshot!);
     return true;
   }
 
@@ -277,10 +276,7 @@ class UiController extends Notifier<UiState> {
   }
 
   Future<void> clearLog() async {
-    final error = await _dispatch(rust.clearLog(handle: _handle));
-    if (error == null && !_disposed) {
-      state = state.withDataGap(false);
-    }
+    await _dispatch(rust.clearLog(handle: _handle));
   }
 
   Future<void> send(String value) async {

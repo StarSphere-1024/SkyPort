@@ -58,7 +58,16 @@ class ReceiveController extends UiController {
 
   void resetLogs() => state = build();
 
-  void receiveThrough(int last, {int? first, String Function(int)? textForId}) {
+  void setLogUpdatesStopped(bool stopped) {
+    state = state.withLogUpdatesStopped(stopped);
+  }
+
+  void receiveThrough(
+    int last, {
+    int? first,
+    String Function(int)? textForId,
+    bool incomplete = false,
+  }) {
     state = state.withLogDelta(
       rust.LogDelta(
         upsert: [
@@ -79,7 +88,7 @@ class ReceiveController extends UiController {
         totalBytes: 700,
         trimmedBytes: (last - 100) * 7,
         trimmedRecords: last - 100,
-        incomplete: false,
+        incomplete: incomplete,
       ),
     );
   }
@@ -181,6 +190,77 @@ void main() {
       LogChunk(entries: [entry(8)]),
     ]);
     expectRows(mapper, [8]);
+  });
+
+  testWidgets('log notices can be acknowledged without hiding new problems', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller = ReceiveController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          uiControllerProvider.overrideWith(() => controller),
+          uiSettingsProvider.overrideWith(ReceiveSettings.new),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: Column(children: [ReceiveDisplayWidget()])),
+        ),
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ReceiveDisplayWidget)),
+    );
+    final stopped = find.text(l10n.logUpdatesStopped);
+    final trimmed = find.text(l10n.logTrimmed(1, 7));
+    final incomplete = find.textContaining(l10n.logIncomplete);
+    final close = find.widgetWithIcon(IconButton, Icons.close);
+
+    controller.receiveThrough(101, first: 101);
+    await tester.pumpAndSettle();
+    expect(trimmed, findsOneWidget);
+    expect(stopped, findsNothing);
+
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(trimmed, findsNothing);
+    expect(find.text('row 101', findRichText: true), findsOneWidget);
+
+    controller.receiveThrough(102, first: 102);
+    await tester.pumpAndSettle();
+    expect(close, findsNothing); // Ongoing trimming is the same warning.
+
+    controller.receiveThrough(103, first: 103, incomplete: true);
+    controller.setLogUpdatesStopped(true);
+    await tester.pumpAndSettle();
+    expect(incomplete, findsOneWidget);
+    expect(stopped, findsOneWidget);
+
+    controller.setLogUpdatesStopped(false);
+    await tester.pumpAndSettle();
+    expect(stopped, findsNothing);
+    expect(incomplete, findsOneWidget);
+
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(incomplete, findsNothing);
+
+    controller.setLogUpdatesStopped(true);
+    await tester.pumpAndSettle();
+    expect(stopped, findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(stopped, findsNothing);
+    expect(find.text('row 103', findRichText: true), findsOneWidget);
+
+    controller.setLogUpdatesStopped(false);
+    await tester.pumpAndSettle();
+    controller.setLogUpdatesStopped(true);
+    await tester.pumpAndSettle();
+    expect(stopped, findsOneWidget);
   });
 
   testWidgets('toolbar remains usable without covering logs at narrow widths', (

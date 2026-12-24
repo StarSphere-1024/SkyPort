@@ -722,16 +722,16 @@ abstract class AppLocalizations {
   /// **'Applying configuration...'**
   String get applyingConfiguration;
 
-  /// No description provided for @logDataGap.
+  /// No description provided for @logUpdatesStopped.
   ///
   /// In en, this message translates to:
-  /// **'Some log events were missed; the view has been resynchronized.'**
-  String get logDataGap;
+  /// **'The log view has stopped updating.'**
+  String get logUpdatesStopped;
 
   /// No description provided for @logTrimmed.
   ///
   /// In en, this message translates to:
-  /// **'Older records trimmed: {records} records / {bytes} bytes'**
+  /// **'The log buffer removed its oldest {records} records ({bytes} bytes).'**
   String logTrimmed(int records, int bytes);
 
   /// No description provided for @startupFailed.
@@ -833,7 +833,7 @@ abstract class AppLocalizations {
   /// No description provided for @logIncomplete.
   ///
   /// In en, this message translates to:
-  /// **'The retained log contains a serial data or session gap.'**
+  /// **'Some serial records may be missing.'**
   String get logIncomplete;
 
   /// No description provided for @diagnosticDetails.

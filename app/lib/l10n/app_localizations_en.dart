@@ -334,12 +334,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get applyingConfiguration => 'Applying configuration...';
 
   @override
-  String get logDataGap =>
-      'Some log events were missed; the view has been resynchronized.';
+  String get logUpdatesStopped => 'The log view has stopped updating.';
 
   @override
   String logTrimmed(int records, int bytes) {
-    return 'Older records trimmed: $records records / $bytes bytes';
+    return 'The log buffer removed its oldest $records records ($bytes bytes).';
   }
 
   @override
@@ -394,8 +393,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorInternal => 'Internal error';
 
   @override
-  String get logIncomplete =>
-      'The retained log contains a serial data or session gap.';
+  String get logIncomplete => 'Some serial records may be missing.';
 
   @override
   String get diagnosticDetails => 'Diagnostic details';

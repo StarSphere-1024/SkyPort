@@ -122,8 +122,8 @@
     }
   },
   "applyingConfiguration": "正在应用配置...",
-  "logDataGap": "部分日志事件丢失；视图已重新同步。",
-  "logTrimmed": "已清除较早记录：{records} 条记录 / {bytes} 字节",
+  "logUpdatesStopped": "日志显示已停止更新。",
+  "logTrimmed": "日志缓冲区已移除最早的 {records} 条记录（{bytes} 字节）。",
   "@logTrimmed": {
     "placeholders": {
       "records": {"type": "int"},
@@ -152,7 +152,7 @@
   "errorQueueOverflow": "队列容量已满",
   "errorTaskFailed": "后台任务失败",
   "errorInternal": "内部错误",
-  "logIncomplete": "当前保留的日志存在串口数据或会话缺口。",
+  "logIncomplete": "部分串口记录可能缺失。",
   "diagnosticDetails": "诊断详情",
   "errorWriteFailed": "串口写入失败",
   "errorPortNameRequired": "请选择串口。",

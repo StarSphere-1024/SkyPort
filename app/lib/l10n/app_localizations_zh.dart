@@ -330,11 +330,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get applyingConfiguration => '正在应用配置...';
 
   @override
-  String get logDataGap => '部分日志事件丢失；视图已重新同步。';
+  String get logUpdatesStopped => '日志显示已停止更新。';
 
   @override
   String logTrimmed(int records, int bytes) {
-    return '已清除较早记录：$records 条记录 / $bytes 字节';
+    return '日志缓冲区已移除最早的 $records 条记录（$bytes 字节）。';
   }
 
   @override
@@ -388,7 +388,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorInternal => '内部错误';
 
   @override
-  String get logIncomplete => '当前保留的日志存在串口数据或会话缺口。';
+  String get logIncomplete => '部分串口记录可能缺失。';
 
   @override
   String get diagnosticDetails => '诊断详情';

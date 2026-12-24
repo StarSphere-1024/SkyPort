@@ -491,7 +491,7 @@ void main() {
             .expand((entry) => entry.data),
         [0, 255, 65, 66],
       );
-      state = state.withDataGap(true);
+      state = state.withLogUpdatesStopped(true);
       state = state.withEvent(
         rust.Event(
           sequence: 5,
@@ -500,31 +500,53 @@ void main() {
         ),
       );
       expect(state.logs.chunks, isEmpty);
-      expect(
-        state.dataGap,
-        isTrue,
-      ); // Log deltas cannot acknowledge a display gap.
-      state = state.withDataGap(false);
-      expect(state.dataGap, isFalse);
+      expect(state.logUpdatesStopped, isTrue);
       expect(records(failed.logs).map((entry) => entry.id), [1, 2]);
     },
   );
-  test(
-    'metadata transitions preserve received rows and an observable subscription gap',
-    () {
-      const expectedApplied = (
-        portName: '/dev/example',
-        baudRate: 115200,
-        dataBits: 8,
-        parity: UiParity.even,
-        stopBits: 1,
-      );
-      final initial = UiState.fromSnapshot(
-        rust.AppSnapshot(
-          sequence: 7,
+  test('metadata transitions preserve received rows when log updates stop', () {
+    const expectedApplied = (
+      portName: '/dev/example',
+      baudRate: 115200,
+      dataBits: 8,
+      parity: UiParity.even,
+      stopBits: 1,
+    );
+    final initial = UiState.fromSnapshot(
+      rust.AppSnapshot(
+        sequence: 7,
+        config: config,
+        appliedConfig: config.serial,
+        connection: rust.ConnectionState.connected,
+        ports: const [
+          rust.PortInfo(portName: '/dev/example', product: 'Adapter'),
+        ],
+        rxBytes: 2,
+        txBytes: 1,
+        lastRxBytes: 2,
+        rxBytesPerSecond: 0,
+        log: rust.LogSnapshot(
+          records: [
+            row(1, [0, 255]),
+          ],
+          totalBytes: 2,
+          trimmedBytes: 10,
+          trimmedRecords: 1,
+          incomplete: true,
+        ),
+        autoSendInput: '41',
+      ),
+    ).withLogUpdatesStopped(true);
+    expect(initial.appliedConfig, expectedApplied);
+    final reconfiguring = initial.withEvent(
+      rust.Event(
+        sequence: 8,
+        kind: rust.EventType.stateChanged,
+        state: rust.AppState(
+          sequence: 8,
           config: config,
+          connection: rust.ConnectionState.reconfiguring,
           appliedConfig: config.serial,
-          connection: rust.ConnectionState.connected,
           ports: const [
             rust.PortInfo(portName: '/dev/example', product: 'Adapter'),
           ],
@@ -532,70 +554,39 @@ void main() {
           txBytes: 1,
           lastRxBytes: 2,
           rxBytesPerSecond: 0,
-          log: rust.LogSnapshot(
-            records: [
-              row(1, [0, 255]),
-            ],
-            totalBytes: 2,
-            trimmedBytes: 10,
-            trimmedRecords: 1,
-            incomplete: true,
-          ),
           autoSendInput: '41',
         ),
-        dataGap: true,
-      );
-      expect(initial.appliedConfig, expectedApplied);
-      final reconfiguring = initial.withEvent(
-        rust.Event(
-          sequence: 8,
-          kind: rust.EventType.stateChanged,
-          state: rust.AppState(
-            sequence: 8,
-            config: config,
-            connection: rust.ConnectionState.reconfiguring,
-            appliedConfig: config.serial,
-            ports: const [
-              rust.PortInfo(portName: '/dev/example', product: 'Adapter'),
-            ],
-            rxBytes: 2,
-            txBytes: 1,
-            lastRxBytes: 2,
-            rxBytesPerSecond: 0,
-            autoSendInput: '41',
-          ),
-        ),
-      );
-      final received = reconfiguring.withEvent(
-        rust.Event(
-          sequence: 9,
-          kind: rust.EventType.dataReceived,
-          rxBytes: 3,
-          lastRxBytes: 1,
-          log: delta([
-            row(2, [254]),
-          ], bytes: 3),
-        ),
-      );
-      expect(received.connection, UiConnection.reconfiguring);
-      expect(
-        received.logs.chunks
-            .expand((chunk) => chunk.entries)
-            .expand((entry) => entry.data),
-        [0, 255, 254],
-      );
-      expect(received.rxBytes, 3);
-      expect(received.txBytes, 1);
-      expect(received.dataGap, isTrue);
-      expect(initial.logIncomplete, isTrue);
-      expect(initial.trimmedBytes, 10);
-      expect(records(initial.logs).single.data, [0, 255]);
-      final disconnected = received.withEvent(
-        const rust.Event(sequence: 10, kind: rust.EventType.disconnected),
-      );
-      expect(disconnected.appliedConfig, isNull);
-    },
-  );
+      ),
+    );
+    final received = reconfiguring.withEvent(
+      rust.Event(
+        sequence: 9,
+        kind: rust.EventType.dataReceived,
+        rxBytes: 3,
+        lastRxBytes: 1,
+        log: delta([
+          row(2, [254]),
+        ], bytes: 3),
+      ),
+    );
+    expect(received.connection, UiConnection.reconfiguring);
+    expect(
+      received.logs.chunks
+          .expand((chunk) => chunk.entries)
+          .expand((entry) => entry.data),
+      [0, 255, 254],
+    );
+    expect(received.rxBytes, 3);
+    expect(received.txBytes, 1);
+    expect(received.logUpdatesStopped, isTrue);
+    expect(initial.logIncomplete, isTrue);
+    expect(initial.trimmedBytes, 10);
+    expect(records(initial.logs).single.data, [0, 255]);
+    final disconnected = received.withEvent(
+      const rust.Event(sequence: 10, kind: rust.EventType.disconnected),
+    );
+    expect(disconnected.appliedConfig, isNull);
+  });
   test(
     'batched tails extend snapshot bytes once and preserve TX and CRLF order',
     () {

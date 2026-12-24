@@ -128,8 +128,8 @@
     }
   },
   "applyingConfiguration": "Applying configuration...",
-  "logDataGap": "Some log events were missed; the view has been resynchronized.",
-  "logTrimmed": "Older records trimmed: {records} records / {bytes} bytes",
+  "logUpdatesStopped": "The log view has stopped updating.",
+  "logTrimmed": "The log buffer removed its oldest {records} records ({bytes} bytes).",
   "@logTrimmed": {
     "placeholders": {
       "records": {"type": "int"},
@@ -158,7 +158,7 @@
   "errorQueueOverflow": "Queue capacity exceeded",
   "errorTaskFailed": "Background task failed",
   "errorInternal": "Internal error",
-  "logIncomplete": "The retained log contains a serial data or session gap.",
+  "logIncomplete": "Some serial records may be missing.",
   "diagnosticDetails": "Diagnostic details",
   "errorWriteFailed": "Serial write failed",
   "errorPortNameRequired": "Select a serial port.",

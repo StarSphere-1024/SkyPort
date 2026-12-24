@@ -203,39 +203,7 @@ class _ReceiveDisplayWidgetState extends ConsumerState<ReceiveDisplayWidget> {
               },
             ),
             if (search.visible) LogSearchBar(focusNode: _searchFocus),
-            Consumer(
-              builder: (context, ref, _) {
-                final state = ref.watch(
-                  uiControllerProvider.select(
-                    (state) => (
-                      dataGap: state.dataGap,
-                      trimmedRecords: state.trimmedRecords,
-                      trimmedBytes: state.trimmedBytes,
-                    ),
-                  ),
-                );
-                if (!state.dataGap && state.trimmedRecords == 0) {
-                  return const SizedBox.shrink();
-                }
-                final l10n = AppLocalizations.of(context);
-                final messages = <String>[
-                  if (state.dataGap) l10n.logDataGap,
-                  if (state.trimmedRecords > 0)
-                    l10n.logTrimmed(state.trimmedRecords, state.trimmedBytes),
-                ];
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Material(
-                    color: colorScheme.errorContainer,
-                    borderRadius: BorderRadius.circular(6),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(messages.join(' ')),
-                    ),
-                  ),
-                );
-              },
-            ),
+            const _ReceiveLogNotices(),
             Expanded(
               child: Container(
                 margin: const EdgeInsets.fromLTRB(4, 0, 4, 4),
@@ -252,6 +220,106 @@ class _ReceiveDisplayWidgetState extends ConsumerState<ReceiveDisplayWidget> {
       ),
     );
   }
+}
+
+class _ReceiveLogNotices extends ConsumerStatefulWidget {
+  const _ReceiveLogNotices();
+
+  @override
+  ConsumerState<_ReceiveLogNotices> createState() => _ReceiveLogNoticesState();
+}
+
+class _ReceiveLogNoticesState extends ConsumerState<_ReceiveLogNotices> {
+  bool _stopDismissed = false;
+  bool _lossDismissed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final notices = uiControllerProvider.select(
+      (state) => (
+        stopped: state.logUpdatesStopped,
+        incomplete: state.logIncomplete,
+        records: state.trimmedRecords,
+        bytes: state.trimmedBytes,
+      ),
+    );
+    ref.listen(notices, (previous, next) {
+      if (!next.stopped) _stopDismissed = false;
+      if (previous != null &&
+          ((next.incomplete && !previous.incomplete) ||
+              (next.records > 0 && previous.records == 0) ||
+              (!next.incomplete && next.records == 0))) {
+        _lossDismissed = false;
+      }
+    });
+    final state = ref.watch(notices);
+    final stopped = state.stopped && !_stopDismissed;
+    final loss = (state.incomplete || state.records > 0) && !_lossDismissed;
+    if (!stopped && !loss) return const SizedBox.shrink();
+
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (stopped)
+          _banner(
+            l10n.logUpdatesStopped,
+            l10n.close,
+            colors.errorContainer,
+            colors.onErrorContainer,
+            () => setState(() => _stopDismissed = true),
+          ),
+        if (loss)
+          _banner(
+            [
+              if (state.incomplete) l10n.logIncomplete,
+              if (state.records > 0)
+                l10n.logTrimmed(state.records, state.bytes),
+            ].join(' '),
+            l10n.close,
+            dark ? const Color(0xff493600) : const Color(0xffffefc2),
+            dark ? const Color(0xffffdf8c) : const Color(0xff402d00),
+            () => setState(() => _lossDismissed = true),
+          ),
+      ],
+    );
+  }
+
+  Widget _banner(
+    String text,
+    String closeLabel,
+    Color background,
+    Color foreground,
+    VoidCallback onClose,
+  ) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+    child: Material(
+      color: background,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 0, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(text, style: TextStyle(color: foreground)),
+              ),
+            ),
+            IconButton(
+              tooltip: closeLabel,
+              color: foreground,
+              onPressed: onClose,
+              icon: const Icon(Icons.close, size: 18),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _ReceiveToolbar extends StatelessWidget {
