@@ -373,6 +373,29 @@ void main() {
     },
   );
 
+  test(
+    'resubmitting a zero-hit query picks up new pending RX but not hidden TX',
+    () async {
+      const pending = 0xFFFFFFFFFFFFFFFF;
+      logs.upsert([fixtureRecord(1, 'no match')]);
+      container.read(uiSettingsProvider.notifier).setShowSent(false);
+      backend.sessions.addAll([FixtureSearchSession(), oneHit(pending, 'x')]);
+      search.setDraft('x');
+      await search.submit();
+
+      logs.upsert([fixtureRecord(2, 'x', sent: true)]);
+      await search.submit();
+      expect(container.read(searchControllerProvider).total, 0);
+      expect(backend.submissions, hasLength(1));
+
+      logs.upsert([fixtureRecord(pending, 'x')]);
+      await search.submit();
+      final result = container.read(searchControllerProvider);
+      expect(result.total, 1);
+      expect(result.selectedHit?.recordId, pending);
+    },
+  );
+
   test('late submission reply cannot restore cleared results', () async {
     final pending = Completer<FixtureSearchSession>();
     backend.onStart = (_, _) => pending.future;

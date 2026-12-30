@@ -82,6 +82,15 @@ enum Pattern {
     },
 }
 impl PreparedSearch {
+    fn same_query(&self, other: &Self) -> bool {
+        self.options == other.options
+            && match (&self.pattern, &other.pattern) {
+                (Pattern::Hex { bytes: a, .. }, Pattern::Hex { bytes: b, .. }) => a == b,
+                (Pattern::Text { chars: a, .. }, Pattern::Text { chars: b, .. }) => a == b,
+                _ => false,
+            }
+    }
+
     pub(crate) fn new(query: String, options: SearchOptions) -> Result<Self, CoreError> {
         if query.len() > MAX_QUERY_BYTES {
             return Err(CoreError::new(
@@ -434,8 +443,10 @@ fn cancel(session: &SessionInner) {
 fn lock_error<T>(_: T) -> CoreError {
     CoreError::new(ErrorKind::Internal, "search synchronization lock poisoned")
 }
+type ReusableCounts = (Arc<SessionData>, Vec<RecordCount>);
+
 struct WorkerState {
-    pending: Option<Arc<SessionInner>>,
+    pending: Option<(Arc<SessionInner>, Option<ReusableCounts>)>,
     active: Weak<SessionInner>,
     closed: bool,
 }
@@ -461,7 +472,7 @@ impl SearchWorker {
         let join = thread::Builder::new()
             .name("skyport-search".into())
             .spawn(move || loop {
-                let session = {
+                let (session, reuse) = {
                     let mut state = worker_shared
                         .state
                         .lock()
@@ -477,8 +488,9 @@ impl SearchWorker {
                     }
                     state.pending.take().expect("search work is pending")
                 };
-                let result =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_scan(&session)));
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    run_scan(&session, reuse)
+                }));
                 if result.is_err() && !session.cancelled.load(Ordering::Acquire) {
                     let mut index = session.index.lock().unwrap_or_else(|e| e.into_inner());
                     index.error = Some(CoreError::new(
@@ -521,6 +533,23 @@ impl SearchWorker {
                 index: 0,
             }),
         };
+        let mut state = self.shared.state.lock().unwrap_or_else(|e| e.into_inner());
+        let reuse = state.active.upgrade().and_then(|old| {
+            old.cancelled.store(true, Ordering::Release);
+            let data = old.data.lock().unwrap_or_else(|e| e.into_inner()).take();
+            let reuse = data
+                .filter(|data| data.prepared.same_query(&prepared))
+                .and_then(|data| {
+                    let mut index = old.index.lock().unwrap_or_else(|e| e.into_inner());
+                    let completed = index.completed_records;
+                    let mut counts = std::mem::take(&mut index.records);
+                    counts.truncate(completed);
+                    (!counts.is_empty()).then_some((data, counts))
+                });
+            cancel(&old);
+            reuse
+        });
+        state.pending.take();
         let session = SearchSession {
             inner: Arc::new(SessionInner {
                 snapshot,
@@ -530,18 +559,11 @@ impl SearchWorker {
                 lookup: Mutex::new(()),
             }),
         };
-        let mut state = self.shared.state.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(old) = state.active.upgrade() {
-            cancel(&old)
-        }
-        if let Some(old) = state.pending.take() {
-            cancel(&old)
-        }
         if state.closed {
             cancel(&session.inner);
         } else {
             state.active = Arc::downgrade(&session.inner);
-            state.pending = Some(session.inner.clone());
+            state.pending = Some((session.inner.clone(), reuse));
             self.shared.wake.notify_one();
         }
         session
@@ -553,9 +575,7 @@ impl SearchWorker {
             if let Some(active) = state.active.upgrade() {
                 cancel(&active)
             }
-            if let Some(pending) = state.pending.take() {
-                cancel(&pending)
-            }
+            state.pending.take();
             self.shared.wake.notify_one();
         }
         if let Some(join) = self.join.lock().map_err(lock_error)?.take() {
@@ -570,7 +590,7 @@ impl Drop for SearchWorker {
         let _ = self.close();
     }
 }
-fn run_scan(session: &Arc<SessionInner>) {
+fn run_scan(session: &Arc<SessionInner>, reuse: Option<ReusableCounts>) {
     let Some(data) = session
         .data
         .lock()
@@ -579,10 +599,23 @@ fn run_scan(session: &Arc<SessionInner>) {
     else {
         return;
     };
+    let mut previous = reuse.as_ref().map(|(data, counts)| {
+        counts
+            .iter()
+            .map(|count| (&data.records[count.record], count.count))
+            .peekable()
+    });
     for (record_index, record) in data.records.iter().enumerate() {
         if session.cancelled.load(Ordering::Acquire) {
             return;
         }
+        let cached = previous.as_mut().and_then(|old| {
+            while old.peek().is_some_and(|(entry, _)| entry.id < record.id) {
+                old.next();
+            }
+            let (entry, count) = old.peek()?;
+            (entry.id == record.id && Arc::ptr_eq(&entry.data, &record.data)).then_some(*count)
+        });
         let first = {
             let mut index = session.index.lock().unwrap_or_else(|e| e.into_inner());
             if session.cancelled.load(Ordering::Acquire) {
@@ -592,10 +625,17 @@ fn run_scan(session: &Arc<SessionInner>) {
             index.records.push(RecordCount {
                 record: record_index,
                 first,
-                count: 0,
+                count: cached.unwrap_or(0),
             });
+            if let Some(count) = cached {
+                index.total = first.saturating_add(count);
+                index.completed_records = record_index + 1;
+            }
             first
         };
+        if cached.is_some() {
+            continue;
+        }
         let count = std::cell::Cell::new(0u64);
         let publish = |_: usize| {
             let mut index = session.index.lock().unwrap_or_else(|e| e.into_inner());
@@ -621,6 +661,9 @@ fn run_scan(session: &Arc<SessionInner>) {
         );
         publish(0);
         let mut index = session.index.lock().unwrap_or_else(|e| e.into_inner());
+        if session.cancelled.load(Ordering::Acquire) {
+            return;
+        }
         index.completed_records = record_index + 1;
     }
     let mut index = session.index.lock().unwrap_or_else(|e| e.into_inner());
@@ -1310,6 +1353,31 @@ mod tests {
         assert_eq!(view.text, "same");
         let (_worker, all) = start(&store, "same", options());
         assert_eq!(all.poll().total_matches, 4);
+    }
+
+    #[test]
+    fn refreshed_counts_include_split_matches_and_exclude_evicted_records() {
+        let mut store = LogStore::new(1024);
+        store.receive(b"needle\nnee", 1);
+        let (worker, first) = start(&store, "needle", options());
+        assert_eq!(first.poll().total_matches, 1);
+        store.receive(b"dle", 2);
+        let refresh = |store: &LogStore, sequence| {
+            let session = worker.submit(
+                store.search_snapshot(true),
+                PreparedSearch::new("needle".into(), options()).unwrap(),
+                sequence,
+            );
+            wait_until(|| session.poll().complete);
+            session
+        };
+        let second = refresh(&store, 2);
+        assert_eq!(second.poll().total_matches, 2);
+        assert_eq!(second.search_match(1).unwrap().unwrap().record_id, u64::MAX);
+        store.set_capacity(6);
+        let third = refresh(&store, 3);
+        assert_eq!(third.poll().total_matches, 1);
+        assert_eq!(third.search_match(0).unwrap().unwrap().record_id, u64::MAX);
     }
 
     #[test]

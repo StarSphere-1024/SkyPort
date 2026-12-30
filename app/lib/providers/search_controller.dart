@@ -93,6 +93,9 @@ final searchControllerProvider =
 class SearchController extends Notifier<SearchState> {
   SearchSession? _session;
   Timer? _timer;
+  Timer? _refreshTimer;
+  bool _refreshNeeded = false;
+  bool _refreshing = false;
   bool _disposed = false;
   int _generation = 0;
   int _navigation = 0;
@@ -123,7 +126,8 @@ class SearchController extends Notifier<SearchState> {
         if (next.sequence >= _snapshotInfo!.sequence) _armSnapshot(next.logs);
         return;
       }
-      if (previous != null &&
+      final changed =
+          previous != null &&
           _recordsChanged(
             previous.logs,
             next.logs,
@@ -131,7 +135,19 @@ class SearchController extends Notifier<SearchState> {
             last: _snapshotLast,
             pending: _snapshotPending,
             showSent: state.options!.showSent,
-          )) {
+          );
+      if (state.visible &&
+          (changed || _hasNewRecords(showSent: state.options!.showSent))) {
+        final hit = state.selectedHit;
+        if (hit != null &&
+            (!identical(
+              previous?.logs.entryForId(hit.recordId),
+              next.logs.entryForId(hit.recordId),
+            ))) {
+          state = state.copyWith(clearSelection: true);
+        }
+        _scheduleRefresh();
+      } else if (changed) {
         invalidate();
       }
     });
@@ -140,6 +156,7 @@ class SearchController extends Notifier<SearchState> {
       _generation++;
       _releaseSnapshotWaiter();
       _timer?.cancel();
+      _refreshTimer?.cancel();
       final session = _session;
       if (session != null) unawaited(session.cancel());
       _session = null;
@@ -179,8 +196,56 @@ class SearchController extends Notifier<SearchState> {
         offset: direction < 0 ? 0x7FFFFFFFFFFFFFFF : 0,
       );
 
-  void open() => state = state.copyWith(visible: true);
-  void close() => state = state.copyWith(visible: false);
+  void open() {
+    state = state.copyWith(visible: true);
+    final options = state.options;
+    if (_session != null &&
+        (_refreshNeeded ||
+            (options != null && _hasNewRecords(showSent: options.showSent)))) {
+      _scheduleRefresh();
+    }
+  }
+
+  void close() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    state = state.copyWith(visible: false);
+  }
+
+  void _scheduleRefresh() {
+    _refreshNeeded = true;
+    _refreshTimer ??= Timer(const Duration(milliseconds: 200), () {
+      _refreshTimer = null;
+      if (_disposed || !state.visible || _session == null) return;
+      if (!state.complete || state.submitting || _refreshing) {
+        _scheduleRefresh();
+        return;
+      }
+      unawaited(_refresh());
+    });
+  }
+
+  Future<void> _refresh() async {
+    _refreshNeeded = false;
+    final submission = ++_submission;
+    _refreshing = true;
+    state = state.copyWith(submitting: true);
+    final generation = await _acceptSubmission(
+      state.activeQuery!,
+      state.options!,
+      submission,
+      _lifecycle,
+      _readingPosition(1),
+      1,
+      _readingRevision,
+      refresh: true,
+    );
+    if (generation != null) await _poll(generation);
+    if (generation == null && !_disposed && submission == _submission) {
+      _refreshing = false;
+    }
+  }
+
   void setDraft(String value) => state = state.copyWith(draft: value);
   void setCaseSensitive(bool value) =>
       state = state.copyWith(caseSensitive: value);
@@ -190,16 +255,32 @@ class SearchController extends Notifier<SearchState> {
       clear();
       return;
     }
-    if (_session != null &&
+    final options = currentOptions;
+    final sameSearch =
+        _session != null &&
         !state.invalidated &&
-        !state.dirty(currentOptions) &&
-        !state.submitting) {
+        !state.dirty(options) &&
+        !state.submitting;
+    if (sameSearch &&
+        !_refreshNeeded &&
+        !_hasNewRecords(showSent: options.showSent)) {
       await navigate(direction);
       return;
     }
-    final position = _readingPosition(direction);
+    final view = state.selectedView;
+    final focus = view?.focusRange;
+    final position =
+        sameSearch && !_useReadingPosition && view != null && focus != null
+        ? (
+            recordId: view.recordId,
+            offset: view.startOffset + focus.start + (direction > 0 ? 1 : 0),
+          )
+        : _readingPosition(direction);
     final query = state.draft;
-    final options = currentOptions;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    _refreshNeeded = false;
+    _refreshing = false;
     final submission = ++_submission;
     final lifecycle = _lifecycle;
     _timer?.cancel();
@@ -225,8 +306,9 @@ class SearchController extends Notifier<SearchState> {
     int lifecycle,
     SearchReadingPosition position,
     int direction,
-    int readingRevision,
-  ) async {
+    int readingRevision, {
+    bool refresh = false,
+  }) async {
     if (_disposed || lifecycle != _lifecycle) return null;
     try {
       final session = await ref
@@ -249,8 +331,8 @@ class SearchController extends Notifier<SearchState> {
       _snapshotReady = false;
       _session = session;
       _requestedIndex = null;
-      _useReadingPosition = true;
-      _pendingNavigation = readingRevision == _readingRevision;
+      if (!refresh) _useReadingPosition = true;
+      _pendingNavigation = !refresh && readingRevision == _readingRevision;
       _pendingSeek = _pendingNavigation
           ? (position: position, direction: direction)
           : null;
@@ -261,13 +343,13 @@ class SearchController extends Notifier<SearchState> {
       state = state.copyWith(
         activeQuery: query,
         options: options,
-        submitting: submission == _submission ? false : state.submitting,
+        submitting: refresh || (submission != _submission && state.submitting),
         complete: false,
         invalidated: false,
-        total: 0,
+        total: refresh ? state.total : 0,
         clearError: submission == _submission,
-        clearSelection: true,
-        generation: generation,
+        clearSelection: !refresh,
+        generation: refresh ? state.generation : generation,
       );
       final projection = ref.read(uiControllerProvider);
       if (projection.sequence >= session.snapshotInfo.sequence) {
@@ -317,10 +399,16 @@ class SearchController extends Notifier<SearchState> {
         invalidate();
         return;
       }
-      state = state.copyWith(
-        total: progress.totalMatches,
-        complete: progress.complete,
-      );
+      if (_refreshing) {
+        if (progress.complete) {
+          await _publishRefresh(session, generation, progress.totalMatches);
+        }
+      } else {
+        state = state.copyWith(
+          total: progress.totalMatches,
+          complete: progress.complete,
+        );
+      }
       if (progress.complete) {
         _timer?.cancel();
         _timer = null;
@@ -336,10 +424,71 @@ class SearchController extends Notifier<SearchState> {
       if (!_disposed && generation == _generation) {
         _timer?.cancel();
         _timer = null;
-        state = state.copyWith(error: error, complete: true);
+        _refreshing = false;
+        state = state.copyWith(error: error, complete: true, submitting: false);
       }
     } finally {
       if (_pollingGeneration == generation) _pollingGeneration = null;
+    }
+  }
+
+  Future<void> _publishRefresh(
+    SearchSession session,
+    int generation,
+    int total,
+  ) async {
+    final old = state.selectedView;
+    final focus = old?.focusRange;
+    rust.SearchHit? hit;
+    rust.SearchRecordView? view;
+    if (old != null && focus != null) {
+      final offset = old.startOffset + focus.start;
+      final reply = await session.seek((
+        recordId: old.recordId,
+        offset: offset,
+      ), backwards: false);
+      if (_disposed || generation != _generation || !_refreshing) return;
+      final candidate = reply.hit;
+      if (candidate != null &&
+          !reply.wrapped &&
+          candidate.recordId == old.recordId &&
+          candidate.timestampMs == old.timestampMs) {
+        final updated = await session.record(
+          old.recordId,
+          focusIndex: candidate.index,
+        );
+        if (_disposed || generation != _generation || !_refreshing) return;
+        final range = updated?.focusRange;
+        if (updated != null &&
+            range != null &&
+            updated.startOffset + range.start == offset &&
+            identical(old, state.selectedView) &&
+            _isCurrent(
+              updated.recordId,
+              updated.timestampMs,
+              updated.sourceLength,
+            )) {
+          hit = candidate;
+          view = updated;
+        }
+      }
+    }
+    if (_disposed || generation != _generation || !_refreshing) return;
+    _refreshing = false;
+    _useReadingPosition = _useReadingPosition || hit == null;
+    _requestedIndex = _useReadingPosition ? null : hit?.index;
+    state = state.copyWith(
+      submitting: false,
+      complete: true,
+      total: total,
+      generation: generation,
+      selectedIndex: hit?.index,
+      selectedHit: hit,
+      selectedView: view,
+      clearSelection: hit == null,
+    );
+    if (state.visible && _hasNewRecords(showSent: state.options!.showSent)) {
+      _scheduleRefresh();
     }
   }
 
@@ -409,7 +558,7 @@ class SearchController extends Notifier<SearchState> {
       }
       if (hit == null ||
           !_isCurrent(hit.recordId, hit.timestampMs, hit.sourceLength)) {
-        invalidate();
+        _discardStaleLookup();
         return;
       }
       _requestedIndex = index;
@@ -420,7 +569,7 @@ class SearchController extends Notifier<SearchState> {
         return;
       }
       if (view == null) {
-        invalidate();
+        _discardStaleLookup();
         return;
       }
       _pendingNavigation = false;
@@ -446,6 +595,10 @@ class SearchController extends Notifier<SearchState> {
     final key = (id, focusIndex);
     if (_views.containsKey(key)) {
       final value = _views.remove(key);
+      if (value != null &&
+          !_isCurrent(id, value.timestampMs, value.sourceLength)) {
+        return Future.value();
+      }
       _views[key] = value;
       return Future.value(value);
     }
@@ -474,7 +627,7 @@ class SearchController extends Notifier<SearchState> {
                   view.timestampMs,
                   view.sourceLength,
                 )) {
-              invalidate();
+              _discardStaleLookup();
               return null;
             }
             if (_views.length >= 48) _views.remove(_views.keys.first);
@@ -496,9 +649,22 @@ class SearchController extends Notifier<SearchState> {
     return request;
   }
 
+  void _discardStaleLookup() {
+    if (!state.visible) {
+      invalidate();
+      return;
+    }
+    _pendingNavigation = false;
+    _pendingSeek = null;
+    _requestedIndex = null;
+    _useReadingPosition = true;
+    _scheduleRefresh();
+  }
+
   bool _isCurrent(int id, int timestamp, int length) {
     final entry = ref.read(uiControllerProvider).logs.entryForId(id);
     return entry != null &&
+        (_snapshotPending?.id != id || identical(entry, _snapshotPending)) &&
         entry.timestamp.millisecondsSinceEpoch == timestamp &&
         entry.data.length == length;
   }
@@ -507,31 +673,53 @@ class SearchController extends Notifier<SearchState> {
     final info = _snapshotInfo!;
     bool contains(int id) => logs.entryForId(id) != null;
 
-    if ((_snapshotFirst != null && !contains(_snapshotFirst!)) ||
-        (_snapshotLast != null && !contains(_snapshotLast!))) {
+    final pending = info.pending;
+    final stalePending =
+        pending != null &&
+        !_isCurrent(
+          pending.recordId,
+          pending.timestampMs,
+          pending.sourceLength,
+        );
+    final stale =
+        stalePending ||
+        (_snapshotFirst != null && !contains(_snapshotFirst!)) ||
+        (_snapshotLast != null && !contains(_snapshotLast!));
+    if (stale && !state.visible) {
       invalidate();
       return;
     }
-    final pending = info.pending;
-    if (pending != null) {
-      if (!_isCurrent(
-        pending.recordId,
-        pending.timestampMs,
-        pending.sourceLength,
-      )) {
-        invalidate();
-        return;
-      }
+    if (pending != null && !stalePending) {
       _snapshotPending = logs.entryForId(pending.recordId);
     }
     _snapshotReady = true;
     _releaseSnapshotWaiter();
+    if (state.visible &&
+        (stale || _hasNewRecords(showSent: state.options!.showSent))) {
+      _scheduleRefresh();
+    }
   }
 
   void _releaseSnapshotWaiter() {
     final waiter = _snapshotWaiter;
     _snapshotWaiter = null;
     if (waiter != null && !waiter.isCompleted) waiter.complete();
+  }
+
+  bool _hasNewRecords({required bool showSent}) {
+    if (!_snapshotReady) return false;
+    final last = _snapshotLast;
+    final chunks = ref.read(uiControllerProvider).logs.chunks;
+    for (final chunk in chunks.reversed) {
+      if (chunk.isPending) {
+        if (_snapshotPending == null) return true;
+        continue;
+      }
+      if (last != null && chunk.lastId <= last) return false;
+      final entries = showSent ? chunk.entries : chunk.rxEntries;
+      if (entries.isNotEmpty) return last == null || entries.last.id > last;
+    }
+    return false;
   }
 
   static bool _recordsChanged(
@@ -610,6 +798,10 @@ class SearchController extends Notifier<SearchState> {
     _snapshotReady = false;
     _timer?.cancel();
     _timer = null;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    _refreshNeeded = false;
+    _refreshing = false;
     final session = _session;
     _session = null;
     if (session != null) unawaited(session.cancel());

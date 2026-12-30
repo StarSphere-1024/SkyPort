@@ -185,6 +185,55 @@ void main() {
     },
   );
 
+  testWidgets(
+    'appended matches update automatically without advancing or scrolling',
+    (tester) async {
+      final logs = SearchFixtureController();
+      const range = rust.SearchRange(start: 0, end: 1);
+      final backend = FixtureSearchBackend(logs, [
+        FixtureSearchSession(
+          hits: [fixtureHit(1, 0, 1)],
+          views: {
+            1: fixtureView(1, 'x', ranges: [range], focus: range),
+          },
+        ),
+        FixtureSearchSession(
+          hits: [fixtureHit(1, 0, 1), fixtureHit(2, 1, 1)],
+          views: {
+            for (final id in [1, 2])
+              id: fixtureView(id, 'x', ranges: [range], focus: range),
+          },
+        ),
+      ]);
+      await mount(tester, logs, backend);
+      logs.upsert([fixtureRecord(1, 'x')]);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('search-open')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('search-input')), 'x');
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('1/1'), findsOneWidget);
+      final row = find.byKey(const ValueKey('search-row-1'));
+      final top = tester.getTopLeft(row);
+      final provider = container(tester);
+      final navigation = provider.read(searchControllerProvider).navigation;
+
+      logs.upsert([fixtureRecord(2, 'x')]);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('1/2'), findsOneWidget);
+      expect(provider.read(searchControllerProvider).navigation, navigation);
+      expect(tester.getTopLeft(row), top);
+
+      await tester.tap(find.byKey(const ValueKey('search-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text('2/2'), findsOneWidget);
+      expect(backend.submissions, hasLength(2));
+    },
+  );
+
   testWidgets('search reveal reaches matches deep inside a single long record', (
     tester,
   ) async {

@@ -255,7 +255,7 @@ class _SearchResultsListState extends ConsumerState<SearchResultsList> {
                 final entry = mapper[index];
                 final selected = hit?.recordId == entry.id;
                 return _SearchResultRow(
-                  key: ValueKey((search.generation, entry.id)),
+                  key: ValueKey(entry.id),
                   entry: entry,
                   onRowBuilt: (row) => _rowContexts[entry.id] = row,
                   onRowDisposed: (row) {
